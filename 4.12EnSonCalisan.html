@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MESAİ TAKSİ LİSTESİ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#2f2f2f; --panel:#3b3b3b; --muted:#9aa3aa; --accent:#0077ff;
+  --yellow:#ffc107; --red:#ff1744; --excelGreen:#28a745;
+}
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#fff;margin:0;padding:18px;}
+.wrap{max-width:920px;margin:0 auto;}
+header{text-align:center;margin-bottom:12px;}
+h1{font-size:28px;margin:6px 0;color:var(--accent);}
+.panel{background:var(--panel);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.45);}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.autocomplete{position:relative;flex:1;display:flex;gap:8px;align-items:center;}
+input[type=text]{flex:0 0 220px;height:40px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:#141617;color:#fff;font-size:15px;}
+.mail{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700;}
+.radios{display:flex;gap:12px;align-items:center;color:var(--yellow);font-size:14px;font-weight:700;}
+.radios input{transform:scale(1.28);margin-right:6px;}
+.button-group{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+button{border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,0.3);background:#666;color:#fff;}
+button.ekle{background:var(--yellow);color:#000;}
+button.pazar{background:var(--accent);color:#fff;}
+button.gunduz{background:#007700;color:#fff;}
+button.excel{background:var(--excelGreen);color:#fff;}
+button.temizle{background:var(--red);color:#fff;}
+table{width:100%;border-collapse:collapse;margin-top:12px;border-radius:8px;overflow:hidden;background:#121416;font-size:14px;}
+thead th{background:var(--accent);padding:8px 10px;text-align:left;font-weight:800;color:#fff;}
+tbody td{padding:8px 10px;color:#fff;border-top:1px solid rgba(255,255,255,0.04);vertical-align:middle;word-break:break-word;}
+tr.yellow td{background:var(--yellow);color:#000;}
+tr.red td{background:var(--red);color:#fff;}
+tr:hover td{background:rgba(255,255,255,0.02);}
+.autocomplete-items{position:absolute;left:0;right:0;top:calc(100% + 8px);background:#0f1112;border:1px solid rgba(255,255,255,0.06);z-index:9999;max-height:220px;overflow:auto;border-radius:8px;padding:6px;}
+.autocomplete-items div{padding:8px 10px;color:#fff;font-size:14px;cursor:pointer;border-radius:6px;}
+.autocomplete-items div:hover{background:var(--accent);color:#fff;}
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:2000;align-items:center;justify-content:center;padding:12px;}
+.modal{width:100%;max-width:420px;background:#fff;padding:16px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.6);color:#000;}
+.modal input,.modal select{width:100%;padding:8px 10px;margin-top:8px;border-radius:6px;border:1px solid rgba(0,0,0,0.1);background:#f9f9f9;color:#000;font-size:14px;}
+.modal .btns{display:flex;gap:8px;margin-top:12px;justify-content:flex-end;}
+.small-muted{font-size:12px;color:#555;margin-top:6px;}
+@media (max-width:620px){.row{flex-direction:column;align-items:flex-start}.autocomplete{width:100%} input[type=text]{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>16:00-00:00 MESAİ TAKSİ LİSTESİ</h1></header>
+  <div class="panel">
+
+    <div class="row" style="margin-bottom:10px;">
+      <div class="autocomplete">
+        <input id="nameInput" type="text" placeholder="Ad Soyad">
+        <button id="mailBtn" class="mail">Mail Yolla</button>
+        <div id="autocompleteList" class="autocomplete-items" style="display:none"></div>
+      </div>
+
+      <div class="radios">
+        <span style="margin-right:8px;">Taksi ister misiniz?</span>
+        <label><input type="radio" name="taksi" id="taksiEvet" value="Evet"> Evet</label>
+        <label><input type="radio" name="taksi" id="taksiHayir" value="Hayır"> Hayır</label>
+      </div>
+    </div>
+<div class="button-group">
+      <button class="ekle" id="addBtn">Ekle</button>
+      <button class="pazar" id="pazarBtn">Pazar</button>
+      <button class="gunduz" id="gunduzBtn">Gündüz</button>
+      <button class="excel" id="excelBtn">Excel'e Aktar</button>
+      <button class="temizle" id="clearBtn">Temizle</button>
+    </div>
+
+    <div style="margin-top:8px;"><strong id="mesaiTitle"></strong></div>
+    <table id="mesaiTable">
+      <thead><tr><th style="width:6%">Sıra</th><th>Ad Soyad</th><th>Adres</th><th style="width:12%">Taksi</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div style="margin-top:12px;"><strong id="gunduzTitle"></strong></div>
+    <table id="gunduzTable">
+      <thead><tr><th style="width:6%">Sıra</th><th>Ad Soyad</th><th>Adres</th><th style="width:12%">Taksi</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div style="margin-top:12px;"><strong id="pazarTitle"></strong></div>
+    <table id="pazarTable">
+      <thead><tr><th style="width:6%">Sıra</th><th>Ad Soyad</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modalBackdrop" class="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div style="font-weight:700;font-size:16px;">Satır Düzenle / Sil</div>
+    <div class="small-muted">Ad Soyad</div>
+    <input id="modalName" type="text" />
+    <div class="small-muted">Adres</div>
+    <input id="modalAddress" type="text" placeholder="Adres" />
+    <div class="small-muted">Taksi</div>
+    <select id="modalTaksi"><option value="Evet">Evet</option><option value="Hayır">Hayır</option></select>
+    <div class="btns">
+      <button id="modalSave" style="background:#28a745;color:#fff;">Kaydet</button>
+      <button id="modalDelete" style="background:#ff1744;color:#fff;">Sil</button>
+      <button id="modalClose" style="background:#666;color:#fff;">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let mesaiList = JSON.parse(localStorage.getItem('mesaiList_v6') || '[]');
+let pazarList = JSON.parse(localStorage.getItem('pazarList_v6') || '[]');
+let gunduzList = JSON.parse(localStorage.getItem('gunduzList_v6') || '[]');
+
+const nameInput = document.getElementById('nameInput');
+const autoList = document.getElementById('autocompleteList');
+const tbodyMesai = document.querySelector('#mesaiTable tbody');
+const tbodyGunduz = document.querySelector('#gunduzTable tbody');
+const tbodyPazar = document.querySelector('#pazarTable tbody');
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalName = document.getElementById('modalName');
+const modalAddress = document.getElementById('modalAddress');
+const modalTaksi = document.getElementById('modalTaksi');
+let editing = {mode:null,index:null};
+
+const registered = [
+  {isim:"Sitki Karatas", adres:"Sakarya"},
+  {isim:"Erhan Dertlioglu", adres:"Karasu"},
+  {isim:"Ercin Yumru", adres:"Kupculer"},
+  {isim:"Tuncay Goymen", adres:"Serdivan"},
+  {isim:"Gokhan Elmas", adres:"Arifiye"}
+];
+
+function normalize(s){return s?s.toString().toLowerCase().replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ı/g,'i').replace(/ö/g,'o').replace(/ç/g,'c').replace(/\s+/g,' '):"";}
+nameInput.addEventListener('input', ()=>{
+  const q = normalize(nameInput.value.trim());
+  autoList.innerHTML = '';
+  if(!q){ autoList.style.display='none'; return; }
+  const matches = registered.filter(p => normalize(p.isim).includes(q));
+  if(matches.length === 0){ autoList.style.display='none'; return; }
+  matches.forEach(m=>{
+    const div = document.createElement('div');
+    div.textContent = `${m.isim} — ${m.adres}`;
+    div.addEventListener('click', ()=>{
+      nameInput.value = m.isim;
+      autoList.style.display='none';
+    });
+    autoList.appendChild(div);
+  });
+  autoList.style.display = 'block';
+});
+document.addEventListener('click', e => { if(!e.target.closest('.autocomplete')) autoList.style.display='none'; });
+
+function addLongPressListener(el, callback, duration = 500){
+  let timer = null;
+  el.addEventListener('mousedown', e => { timer=setTimeout(()=>callback(e),duration); });
+  el.addEventListener('mouseup', e => { if(timer){ clearTimeout(timer); timer=null; }});
+  el.addEventListener('touchstart', e => { timer=setTimeout(()=>callback(e),duration); });
+  el.addEventListener('touchend', e => { if(timer){ clearTimeout(timer); timer=null; }});
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+function renderMesaiTable(){
+  tbodyMesai.innerHTML = '';
+  mesaiList.forEach((e,i)=>{
+    const tr = document.createElement('tr');
+    tr.className = (e.taksi === 'Evet') ? 'yellow' : 'red';
+    tr.innerHTML = `<td>${i+1}</td><td>${e.name}</td><td>${e.address||''}</td><td>${e.taksi}</td>`;
+    tr.addEventListener('click', ()=> openModal('mesai', i));
+    addLongPressListener(tr, ()=> openModal('mesai', i));
+    tbodyMesai.appendChild(tr);
+  });
+}
+
+function renderGunduzTable(){
+  tbodyGunduz.innerHTML = '';
+  gunduzList.forEach((e,i)=>{
+    const tr = document.createElement('tr');
+    tr.className = (e.taksi === 'Evet') ? 'yellow' : '';
+    tr.innerHTML = `<td>${i+1}</td><td>${e.name}</td><td>${e.address||''}</td><td>${e.taksi||''}</td>`;
+    tr.addEventListener('click', ()=> openModal('gunduz', i));
+    addLongPressListener(tr, ()=> openModal('gunduz', i));
+    tbodyGunduz.appendChild(tr);
+  });
+}
+
+function renderPazarTable(){
+  tbodyPazar.innerHTML = '';
+  pazarList.forEach((e,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${e.name}</td>`;
+
+    // Tıklayınca silmek için
+    tr.addEventListener('click', ()=>{
+      if(confirm(`${e.name} satırı silinsin mi?`)){
+        pazarList.splice(i,1);
+        localStorage.setItem('pazarList_v5', JSON.stringify(pazarList));
+        renderPazarTable();
+      }
+    });
+
+    // Alternatif olarak uzun basma da eklenebilir:
+    addLongPressListener(tr, ()=>{
+      if(confirm(`${e.name} satırı silinsin mi?`)){
+        pazarList.splice(i,1);
+        localStorage.setItem('pazarList_v5', JSON.stringify(pazarList));
+        renderPazarTable();
+      }
+    });
+
+    tbodyPazar.appendChild(tr);
+  });
+}
+
+
+function openModal(mode,index){
+  editing = {mode,index};
+  let data;
+  if(mode==='mesai') data = mesaiList[index];
+  else if(mode==='gunduz') data = gunduzList[index];
+  else return;
+
+  modalName.value = data.name;
+  modalAddress.value = data.address || '';
+  modalTaksi.value = data.taksi || 'Hayır';
+  modalBackdrop.style.display = 'flex';
+}
+
+document.getElementById('modalClose').addEventListener('click', ()=> modalBackdrop.style.display='none');
+document.getElementById('modalSave').addEventListener('click', ()=>{
+  const {mode,index} = editing;
+  let list;
+  if(mode==='mesai') list=mesaiList;
+  else if(mode==='gunduz') list=gunduzList;
+  else return;
+
+  list[index].name = modalName.value.trim();
+  list[index].address = modalAddress.value.trim();
+  list[index].taksi = modalTaksi.value;
+  
+  if(mode==='mesai') localStorage.setItem('mesaiList_v6', JSON.stringify(list));
+  else localStorage.setItem('gunduzList_v6', JSON.stringify(list));
+
+  if(mode==='mesai') renderMesaiTable();
+  else renderGunduzTable();
+
+  modalBackdrop.style.display='none';
+});
+
+document.getElementById('modalDelete').addEventListener('click', ()=>{
+  const {mode,index} = editing;
+  let list;
+  if(mode==='mesai') list=mesaiList;
+  else if(mode==='gunduz') list=gunduzList;
+  else return;
+
+  if(confirm('Seçili satırı silmek istiyor musunuz?')){
+    list.splice(index,1);
+    if(mode==='mesai') localStorage.setItem('mesaiList_v6', JSON.stringify(list));
+    else localStorage.setItem('gunduzList_v6', JSON.stringify(list));
+
+    if(mode==='mesai') renderMesaiTable();
+    else renderGunduzTable();
+
+    modalBackdrop.style.display='none';
+  }
+});
+
+// ---------------- INITIAL RENDER ----------------
+const today = new Date();
+const tomorrow = new Date(today);
+tomorrow.setDate(today.getDate()+1);
+
+function ddmmyyyy(date){const dd=String(date.getDate()).padStart(2,'0');const mm=String(date.getMonth()+1).padStart(2,'0');const yyyy=date.getFullYear();return `${dd}.${mm}.${yyyy}`;}
+document.getElementById('mesaiTitle').innerText = `${ddmmyyyy(tomorrow)} GECE MESAİSİ`;
+document.getElementById('gunduzTitle').innerText = `${ddmmyyyy(tomorrow)} Gündüz Mesaisi`;
+document.getElementById('pazarTitle').innerText = `${ddmmyyyy(tomorrow)} Pazar Mesaisi`;
+
+renderMesaiTable();
+renderGunduzTable();
+renderPazarTable();
+
+// ---------------- BUTONLAR ----------------
+document.getElementById('addBtn').addEventListener('click', ()=>{
+  const name = nameInput.value.trim();
+  if(!name || !registered.some(p=>p.isim===name)) return alert("Ad Soyad girin veya kayıtlı birini seçin!");
+  const taksi = document.getElementById('taksiEvet').checked ? 'Evet' : 'Hayır';
+  const address = registered.find(p=>p.isim===name)?.adres||"";
+
+  // Mesai listesine ekle
+  if(!mesaiList.some(e=>e.name===name)){
+    mesaiList.push({name,address,taksi});
+    localStorage.setItem('mesaiList_v6', JSON.stringify(mesaiList));
+    renderMesaiTable();
+  }
+
+  // Eğer bugün CUMA ise pazara sor
+  if(new Date().getDay() === 6){
+    const pazaraGeliyor = confirm("Pazara geliyor musun ?");
+    if(pazaraGeliyor && !pazarList.some(e=>e.name===name)){
+      pazarList.push({name});
+      localStorage.setItem('pazarList_v6', JSON.stringify(pazarList));
+      renderPazarTable();
+    }
+  }
+
+  nameInput.value='';
+  document.getElementById('taksiEvet').checked=false;
+  document.getElementById('taksiHayir').checked=false;
+});
+
+document.getElementById('gunduzBtn').addEventListener('click', ()=>{
+  const name = nameInput.value.trim();
+  if(!name || !registered.some(p=>p.isim===name)) return alert("Ad Soyad girin veya kayıtlı birini seçin!");
+  const taksiChecked = document.getElementById('taksiEvet').checked || document.getElementById('taksiHayir').checked;
+  const taksi = document.getElementById('taksiEvet').checked ? 'Evet' : 'Hayır';
+  const address = registered.find(p=>p.isim===name)?.adres||"";
+
+  if(!gunduzList.some(e=>e.name===name)){
+    gunduzList.push({name,address,taksi: taksiChecked ? taksi : ""});
+    localStorage.setItem('gunduzList_v6', JSON.stringify(gunduzList));
+    renderGunduzTable();
+  }
+
+  // Eğer bugün CUMA ise direk pazar listesine ekle
+  if(new Date().getDay() === 6){
+    if(!pazarList.some(e=>e.name===name)){
+      pazarList.push({name});
+      localStorage.setItem('pazarList_v6', JSON.stringify(pazarList));
+      renderPazarTable();
+    }
+  }
+
+  nameInput.value='';
+  document.getElementById('taksiEvet').checked=false;
+  document.getElementById('taksiHayir').checked=false;
+});
+
+document.getElementById('pazarBtn').addEventListener('click', ()=>{
+  const name = nameInput.value.trim();
+  if(!name || !registered.some(p=>p.isim===name)) return alert("Ad Soyad girin veya kayıtlı birini seçin!");
+  if(!pazarList.some(e=>e.name===name)){
+    pazarList.push({name});
+    localStorage.setItem('pazarList_v6', JSON.stringify(pazarList));
+    renderPazarTable();
+  }
+  nameInput.value='';
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  if(confirm("Tüm veriler silinsin mi?")){
+    mesaiList=[]; gunduzList=[]; pazarList=[];
+    localStorage.setItem('mesaiList_v6','[]');
+    localStorage.setItem('gunduzList_v6','[]');
+    localStorage.setItem('pazarList_v6','[]');
+    renderMesaiTable(); renderGunduzTable(); renderPazarTable();
+  }
+});
+
+// ---------------- EXCEL ----------------
+document.getElementById('excelBtn').addEventListener('click', ()=>{
+  const wb = XLSX.utils.book_new();
+  const yarinStr = ddmmyyyy(tomorrow);
+
+  function autosizeCols(sheet){
+    const rows = XLSX.utils.sheet_to_json(sheet,{header:1});
+    const colWidths=[];
+    rows.forEach(r=>{
+      if(!r) return;
+      r.forEach((cell,colIndex)=>{
+        const len = cell ? cell.toString().length : 10;
+        colWidths[colIndex] = Math.max(colWidths[colIndex]||10, len+2);
+      });
+    });
+    sheet["!cols"] = colWidths.map(w=>({wch:w}));
+  }
+
+  function addTwoBlocks(sheet, taksiData, allData, taksiTitle, allTitle){
+    XLSX.utils.sheet_add_aoa(sheet, [[taksiTitle]], {origin:"A1"});
+    XLSX.utils.sheet_add_json(sheet, taksiData, {origin:"A2", skipHeader:false});
+    const startSecond = taksiData.length + 4;
+    XLSX.utils.sheet_add_aoa(sheet, [[allTitle]], {origin:`A${startSecond}`});
+    XLSX.utils.sheet_add_json(sheet, allData, {origin:`A${startSecond+1}`, skipHeader:false});
+    autosizeCols(sheet);
+  }
+
+  // --- Gece Mesaisi Sheet ---
+  const geceTaksi = mesaiList.filter(e=>e.taksi==='Evet').map((e,i)=>({Sıra:i+1,"Ad Soyad":e.name,Adres:e.address||""}));
+  const geceTum = mesaiList.map((e,i)=>({Sıra:i+1,"Ad Soyad":e.name,Adres:e.address||""}));
+  const sheetGece = XLSX.utils.aoa_to_sheet([[]]);
+  addTwoBlocks(sheetGece, geceTaksi, geceTum, "GECE MESAİSİ TAKSİ İSTEYENLER","GECE MESAİYE KALAN HERKES");
+  XLSX.utils.book_append_sheet(wb, sheetGece, "Gece Mesaisi");
+
+  // --- Gündüz Mesaisi Sheet ---
+  const gunduzTaksi = gunduzList.filter(e=>e.taksi==='Evet').map((e,i)=>({Sıra:i+1,"Ad Soyad":e.name,Adres:e.address||""}));
+  const gunduzTum = gunduzList.map((e,i)=>({Sıra:i+1,"Ad Soyad":e.name,Adres:e.address||""}));
+  const sheetGunduz = XLSX.utils.aoa_to_sheet([[]]);
+  addTwoBlocks(sheetGunduz, gunduzTaksi, gunduzTum, "GÜNDÜZ MESAİ TAKSİ İSTEYENLER","GÜNDÜZ MESAİYE GELEN HERKES");
+  XLSX.utils.book_append_sheet(wb, sheetGunduz, "Gündüz Mesaisi");
+
+  // --- Pazar Sheet ---
+  const pazarData = pazarList.map((e,i)=>{
+    let saat = 8;
+    const inMesai = mesaiList.some(m=>m.name===e.name);
+    const inGunduz = gunduzList.some(g=>g.name===e.name);
+    if(inMesai || inGunduz) saat = 12;
+    return {Sıra:i+1,"Ad Soyad":e.name,Saat:saat+" Saat"};
+  });
+  const sheetPazar = XLSX.utils.aoa_to_sheet([[]]);
+  XLSX.utils.sheet_add_aoa(sheetPazar, [[`${yarinStr} – Pazar Mesaisi`]], {origin:"A1"});
+  XLSX.utils.sheet_add_json(sheetPazar, pazarList.map((e,i)=>({Sıra:i+1,"Ad Soyad":e.name})), {origin:"A2", skipHeader:false});
+  XLSX.utils.sheet_add_aoa(sheetPazar, [["PAZAR MESAİ SAAT LİSTESİ"]], {origin:`A${pazarList.length+4}`});
+  XLSX.utils.sheet_add_json(sheetPazar, pazarData, {origin:`A${pazarList.length+5}`, skipHeader:false});
+  autosizeCols(sheetPazar);
+  XLSX.utils.book_append_sheet(wb, sheetPazar, "Pazar Mesaisi");
+
+  XLSX.writeFile(wb, `${ddmmyyyy(tomorrow)} ON AMBAR MESAİ LİSTESİ.xlsx`);
+});
+
+// ---------------- MAIL ----------------
+document.getElementById('mailBtn').addEventListener('click', ()=>{
+  const taksiList = mesaiList.filter(e=>e.taksi==='Evet');
+  if(taksiList.length===0){alert("Taksi isteyen kimse yok!"); return;}
+  const dateStr = `${ddmmyyyy(today)} Mesai Listesi`;
+  let body="";
+  taksiList.forEach((e,i)=>{body+=`${i+1}) ${e.name} - ${e.address}\n\n`;});
+  const mailtoLink = `mailto:hizirteoecafe@gmail.com?subject=${encodeURIComponent(dateStr)}&body=${encodeURIComponent(body)}`;
+  window.location.href=mailtoLink;
+});
+
+renderMesaiTable();
+renderGunduzTable();
+renderPazarTable();
+</script>
+</body>
+</html>
